@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>体型诊断 · 穿搭决策系统</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif; background: #f8f7f4; color: #1a1a1a; min-height: 100vh; }
+    .container { max-width: 420px; margin: 0 auto; padding: 20px 16px; }
+    .page { display: none; } .page.active { display: block; }
+
+    /* 通用组件 */
+    .card { background: #fff; border-radius: 16px; padding: 24px; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    .section-title { font-size: 13px; font-weight: 600; color: #666; letter-spacing: 2px; margin-bottom: 16px; text-transform: uppercase; }
+    .main-title { font-size: 22px; font-weight: 700; line-height: 1.4; margin-bottom: 8px; }
+    .sub-text { font-size: 14px; color: #666; line-height: 1.6; }
+    .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; text-align: center; transition: all 0.2s; }
+    .btn-primary { background: #1a1a1a; color: #fff; }
+    .btn-primary:active { background: #333; transform: scale(0.98); }
+    .btn-outline { background: #fff; color: #1a1a1a; border: 1.5px solid #e0e0e0; }
+    .btn-outline:active { background: #f5f5f5; }
+
+    /* 进度条 */
+    .progress-bar { display: flex; gap: 4px; margin-bottom: 24px; }
+    .progress-dot { flex: 1; height: 4px; border-radius: 2px; background: #e8e8e8; transition: background 0.3s; }
+    .progress-dot.done { background: #1a1a1a; }
+    .progress-dot.current { background: #666; }
+
+    /* 输入组件 */
+    .input-group { margin-bottom: 20px; }
+    .input-label { font-size: 14px; font-weight: 500; margin-bottom: 8px; display: block; }
+    .input-field { width: 100%; height: 44px; padding: 0 14px; border: 1.5px solid #e8e8e8; border-radius: 10px; font-size: 15px; background: #fff; transition: border-color 0.2s; }
+    .input-field:focus { outline: none; border-color: #1a1a1a; }
+    .input-row { display: flex; gap: 12px; }
+    .input-row .input-group { flex: 1; }
+    .input-hint { font-size: 12px; color: #999; margin-top: 4px; }
+    .input-suffix { position: relative; }
+    .input-suffix::after { content: attr(data-suffix); position: absolute; right: 14px; top: 50%; transform: translateY(-50%); font-size: 13px; color: #999; pointer-events: none; }
+    .input-suffix .input-field { padding-right: 40px; }
+
+    /* 选择题 */
+    .choice-grid { display: flex; flex-direction: column; gap: 10px; }
+    .choice-item { padding: 14px 16px; border: 1.5px solid #e8e8e8; border-radius: 12px; font-size: 14px; cursor: pointer; transition: all 0.2s; line-height: 1.5; }
+    .choice-item:active { transform: scale(0.98); }
+    .choice-item.selected { border-color: #1a1a1a; background: #fafafa; }
+    .choice-item .choice-tag { font-size: 12px; color: #999; display: block; margin-top: 2px; }
+
+    /* 结果页 */
+    .diagnosis-card { background: linear-gradient(135deg, #1a1a1a, #2d2d2d); color: #fff; border-radius: 16px; padding: 28px 24px; margin-bottom: 16px; }
+    .diagnosis-card .label { font-size: 12px; color: rgba(255,255,255,0.5); letter-spacing: 2px; margin-bottom: 12px; }
+    .diagnosis-card .type-name { font-size: 28px; font-weight: 800; margin-bottom: 6px; }
+    .diagnosis-card .type-sub { font-size: 14px; color: rgba(255,255,255,0.7); }
+
+    .problem-card { background: #fff8f0; border: 1.5px solid #ffe0b2; border-radius: 16px; padding: 20px; margin-bottom: 12px; }
+    .problem-card .problem-title { font-size: 15px; font-weight: 700; color: #e65100; margin-bottom: 8px; }
+    .problem-card .problem-reframe { font-size: 14px; color: #333; line-height: 1.7; }
+    .problem-card .problem-why { font-size: 13px; color: #666; margin-top: 8px; line-height: 1.6; padding-top: 8px; border-top: 1px solid #ffe0b2; }
+
+    .solution-section { margin-top: 24px; }
+    .solution-category { margin-bottom: 20px; }
+    .solution-category h3 { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+    .solution-item { padding: 12px 14px; background: #f8f8f8; border-radius: 10px; margin-bottom: 8px; font-size: 14px; line-height: 1.6; }
+    .solution-item .item-label { font-weight: 600; color: #1a1a1a; }
+    .solution-item .item-reason { font-size: 13px; color: #666; margin-top: 4px; }
+
+    .avoid-list { display: flex; flex-wrap: wrap; gap: 8px; }
+    .avoid-tag { padding: 6px 12px; background: #ffeef0; color: #c62828; border-radius: 8px; font-size: 13px; }
+
+    .style-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .style-tag { padding: 8px 14px; background: #f0f7ff; color: #1565c0; border-radius: 8px; font-size: 13px; font-weight: 500; }
+
+    /* 引流 */
+    .cta-box { background: #f0fdf4; border: 1.5px dashed #a5d6a7; border-radius: 12px; padding: 16px; text-align: center; margin-top: 20px; }
+    .cta-box p { font-size: 13px; color: #2e7d32; }
+    .cta-box .wechat { font-size: 15px; font-weight: 700; color: #1b5e20; margin-top: 6px; }
+
+    /* 步骤指示 */
+    .step-indicator { display: flex; justify-content: center; gap: 24px; margin-bottom: 20px; }
+    .step-item { text-align: center; font-size: 12px; color: #ccc; }
+    .step-item.active { color: #1a1a1a; font-weight: 600; }
+    .step-item .step-num { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 4px; font-size: 13px; font-weight: 700; border: 2px solid #e8e8e8; color: #ccc; }
+    .step-item.active .step-num { border-color: #1a1a1a; color: #1a1a1a; }
+    .step-item.done .step-num { border-color: #1a1a1a; background: #1a1a1a; color: #fff; }
+    .step-item.done { color: #666; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+<!-- ===== 首页 ===== -->
+<div class="page active" id="pageLanding">
+  <div class="card" style="text-align:center; padding: 40px 24px;">
+    <div style="font-size:48px; margin-bottom:16px;">👗</div>
+    <h1 class="main-title">体型诊断 · 穿搭决策</h1>
+    <p class="sub-text" style="margin-bottom:24px;">不只是告诉你「你是什么体型」<br>而是告诉你「你的问题在哪 + 怎么解决」</p>
+    <div style="text-align:left; background:#f8f8f8; border-radius:12px; padding:16px; margin-bottom:24px;">
+      <div style="font-size:13px; color:#666; line-height:1.8;">
+        <div style="margin-bottom:8px;">🔍 <b>第一步</b> — 输入基础数据，识别体型</div>
+        <div style="margin-bottom:8px;">🎯 <b>第二步</b> — 诊断你的核心问题（为什么显胖/比例不好）</div>
+        <div>💡 <b>第三步</b> — 针对性穿搭方案（结构+风格+避坑）</div>
+      </div>
+    </div>
+    <button class="btn btn-primary" onclick="startTest()">开始体型诊断</button>
+  </div>
+</div>
+
+<!-- ===== 输入页 ===== -->
+<div class="page" id="pageInput">
+  <div class="step-indicator">
+    <div class="step-item active"><div class="step-num">1</div>基础数据</div>
+    <div class="step-item"><div class="step-num">2</div>自我感知</div>
+    <div class="step-item"><div class="step-num">3</div>诊断结果</div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">基础身体数据</div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">身高</label>
+        <div class="input-suffix" data-suffix="cm">
+          <input type="number" class="input-field" id="height" placeholder="165">
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">体重</label>
+        <div class="input-suffix" data-suffix="kg">
+          <input type="number" class="input-field" id="weight" placeholder="55">
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title" style="margin-top:20px;">三围数据</div>
+    <p class="input-hint" style="margin-bottom:12px;">没有软尺？可以用手机充电线绕一圈再量长度</p>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">肩宽</label>
+        <div class="input-suffix" data-suffix="cm">
+          <input type="number" class="input-field" id="shoulder" placeholder="38">
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">胸围</label>
+        <div class="input-suffix" data-suffix="cm">
+          <input type="number" class="input-field" id="bust" placeholder="84">
+        </div>
+      </div>
+    </div>
+    <div class="input-row">
+      <div class="input-group">
+        <label class="input-label">腰围</label>
+        <div class="input-suffix" data-suffix="cm">
+          <input type="number" class="input-field" id="waist" placeholder="68">
+        </div>
+      </div>
+      <div class="input-group">
+        <label class="input-label">臀围</label>
+        <div class="input-suffix" data-suffix="cm">
+          <input type="number" class="input-field" id="hip" placeholder="92">
+        </div>
+      </div>
+    </div>
+
+    <div class="input-group" style="margin-top:16px;">
+      <label class="input-label">大腿围（最粗处）</label>
+      <div class="input-suffix" data-suffix="cm">
+        <input type="number" class="input-field" id="thigh" placeholder="52">
+      </div>
+      <p class="input-hint">选填，有助于更精准诊断</p>
+    </div>
+
+    <button class="btn btn-primary" style="margin-top:20px;" onclick="goToPerception()">下一步：自我感知</button>
+  </div>
+</div>
+
+<!-- ===== 感知问卷页 ===== -->
+<div class="page" id="pagePerception">
+  <div class="step-indicator">
+    <div class="step-item done"><div class="step-num">✓</div>基础数据</div>
+    <div class="step-item active"><div class="step-num">2</div>自我感知</div>
+    <div class="step-item"><div class="step-num">3</div>诊断结果</div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">你最困扰的身材问题是？</div>
+    <p class="sub-text" style="margin-bottom:16px;">可多选，选出你最想解决的</p>
+    <div class="choice-grid" id="concerns">
+      <div class="choice-item" data-value="fat" onclick="toggleChoice(this)">穿什么都显胖</div>
+      <div class="choice-item" data-value="short-legs" onclick="toggleChoice(this)">腿看起来短 / 五五分</div>
+      <div class="choice-item" data-value="no-waist" onclick="toggleChoice(this)">没有腰线 / 水桶腰</div>
+      <div class="choice-item" data-value="wide-shoulder" onclick="toggleChoice(this)">肩宽显壮 / 上半身厚重</div>
+      <div class="choice-item" data-value="wide-hip" onclick="toggleChoice(this)">胯宽 / 臀部大</div>
+      <div class="choice-item" data-value="flat" onclick="toggleChoice(this)">整体平板 / 没有曲线</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">你平时穿衣最常遇到的问题？</div>
+    <div class="choice-grid" id="dressIssues">
+      <div class="choice-item" data-value="top-long" onclick="toggleChoice(this)">上衣总是太长盖住屁股</div>
+      <div class="choice-item" data-value="pants-tight" onclick="toggleChoice(this)">裤子大腿处总是紧</div>
+      <div class="choice-item" data-value="belly" onclick="toggleChoice(this)">坐下来小腹明显</div>
+      <div class="choice-item" data-value="shoulder-drop" onclick="toggleChoice(this)">衣服肩线总往下掉</div>
+      <div class="choice-item" data-value="no-fit" onclick="toggleChoice(this)">上下装比例总找不对</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">你觉得自己身上最好看的部位是？</div>
+    <div class="choice-grid" id="bestPart">
+      <div class="choice-item" data-value="collarbone" onclick="selectSingle(this, 'bestPart')">锁骨/颈部</div>
+      <div class="choice-item" data-value="waist" onclick="selectSingle(this, 'bestPart')">腰部</div>
+      <div class="choice-item" data-value="legs" onclick="selectSingle(this, 'bestPart')">小腿/脚踝</div>
+      <div class="choice-item" data-value="arms" onclick="selectSingle(this, 'bestPart')">手臂/手腕</div>
+      <div class="choice-item" data-value="none" onclick="selectSingle(this, 'bestPart')">说不上来...</div>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" onclick="generateDiagnosis()">生成我的体型诊断报告</button>
+</div>
+
+<!-- ===== 结果页 ===== -->
+<div class="page" id="pageResult">
+  <div class="step-indicator">
+    <div class="step-item done"><div class="step-num">✓</div>基础数据</div>
+    <div class="step-item done"><div class="step-num">✓</div>自我感知</div>
+    <div class="step-item active"><div class="step-num">3</div>诊断结果</div>
+  </div>
+  <div id="resultContent"></div>
+</div>
+
+</div>
+
+<script>
+// ===== 状态 =====
+let userData = {};
+let selectedConcerns = [];
+let selectedDressIssues = [];
+let selectedBestPart = '';
+
+// ===== 页面切换 =====
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+function startTest() { showPage('pageInput'); }
+
+// ===== 选择交互 =====
+function toggleChoice(el) {
+  el.classList.toggle('selected');
+}
+function selectSingle(el, groupId) {
+  document.querySelectorAll(`#${groupId} .choice-item`).forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+// ===== 第一步到第二步 =====
+function goToPerception() {
+  const h = parseFloat(document.getElementById('height').value);
+  const w = parseFloat(document.getElementById('weight').value);
+  const shoulder = parseFloat(document.getElementById('shoulder').value);
+  const bust = parseFloat(document.getElementById('bust').value);
+  const waist = parseFloat(document.getElementById('waist').value);
+  const hip = parseFloat(document.getElementById('hip').value);
+  const thigh = parseFloat(document.getElementById('thigh').value) || 0;
+
+  if (!h || !w || !shoulder || !bust || !waist || !hip) {
+    alert('请填写完整的基础数据（身高、体重、肩宽、胸围、腰围、臀围）');
+    return;
+  }
+
+  userData = { height: h, weight: w, shoulder, bust, waist, hip, thigh };
+  showPage('pagePerception');
+}
+
+// ===== 体型判断 =====
+function classifyBodyType(d) {
+  const shoulderHipRatio = d.shoulder * 2 / d.hip; // 肩宽*2约等于肩围，与臀围比
+  const waistHipRatio = d.waist / d.hip;
+  const waistBustRatio = d.waist / d.bust;
+
+  // 沙漏型
+  if (Math.abs(shoulderHipRatio - 1) < 0.15 && waistHipRatio < 0.75 && waistBustRatio < 0.78) return 'hourglass';
+  // 梨型
+  if (shoulderHipRatio < 0.92 && d.hip > d.bust + 5 && (d.hip - d.waist) > 18) return 'pear';
+  // 倒三角
+  if (shoulderHipRatio > 1.12 && d.shoulder * 2 > d.hip + 5) return 'inverted-triangle';
+  // 苹果型
+  if (waistHipRatio > 0.83 || (waistBustRatio > 0.88 && Math.abs(d.waist - d.hip) < 8)) return 'apple';
+  // H型
+  return 'h-shape';
+}
+
+// ===== 核心：问题诊断引擎 =====
+function diagnoseProblems(d, bodyType) {
+  const problems = [];
+  const bmi = d.weight / ((d.height / 100) ** 2);
+  const waistHeightRatio = d.waist / d.height;
+  const legRatio = (d.height - d.waist * 0.6) / d.height; // 近似腿长比
+  const shoulderHeightRatio = d.shoulder / d.height;
+
+  // 1. 重心偏下
+  if (bodyType === 'pear' || (d.hip > d.bust + 8 && d.thigh > 54)) {
+    problems.push({
+      id: 'gravity-low',
+      title: '你的核心问题：重心偏下',
+      reframe: '你的问题不是"胖"，是视觉重心集中在下半身。臀腿区域的体量让整个人看起来"沉"，上半身反而是你的优势区。',
+      why: `你的臀围(${d.hip}cm)比胸围(${d.bust}cm)大${d.hip - d.bust}cm，下半身聚集了更多视觉重量。这不是脂肪问题，是体量分布问题。`
+    });
+  }
+
+  // 2. 上半身量感过重
+  if (bodyType === 'inverted-triangle' || (shoulderHeightRatio > 0.24 && d.shoulder * 2 > d.hip + 4)) {
+    problems.push({
+      id: 'top-heavy',
+      title: '你的核心问题：上半身量感过重',
+      reframe: '你的问题不是"肩宽"，是上半身的视觉体量压过了下半身，导致头肩区域显得"撑"。整体看起来像倒三角，下半身存在感弱。',
+      why: `你的肩宽(${d.shoulder}cm)相对身高(${d.height}cm)比值为${(d.shoulder/d.height*100).toFixed(1)}%，高于均衡值23%，上半身视觉面积偏大。`
+    });
+  }
+
+  // 3. 腰线模糊
+  if (bodyType === 'h-shape' || bodyType === 'apple' || (d.waist / d.hip > 0.80 && Math.abs(d.bust - d.waist) < 12)) {
+    problems.push({
+      id: 'no-waistline',
+      title: '你的核心问题：腰线模糊',
+      reframe: '你的问题不是"没腰"，是胸-腰-臀三个围度太接近，身体轮廓缺少凹凸变化。视觉上会让人觉得"直筒"或者"圆柱"。',
+      why: `你的腰围(${d.waist}cm)与臀围(${d.hip}cm)差值仅${d.hip - d.waist}cm（理想值>20cm），腰部凹陷不明显，曲线感弱。`
+    });
+  }
+
+  // 4. 腿短感
+  if (waistHeightRatio > 0.43 || (selectedConcerns.includes('short-legs'))) {
+    problems.push({
+      id: 'short-legs',
+      title: '你的核心问题：视觉腿长不足',
+      reframe: '你的问题不是腿真的短，是"视觉腰线"位置偏低。当腰线不明确或者偏低时，上身看起来长，腿自然就短了。这是比例问题，不是长度问题。',
+      why: `你的腰围位置占身高比约${(waistHeightRatio * 100).toFixed(0)}%（理想<42%），意味着视觉分割点偏低，导致上长下短的观感。`
+    });
+  }
+
+  // 5. 横向扩张
+  if (bmi > 24 || (d.waist > 78 && waistHeightRatio > 0.45)) {
+    problems.push({
+      id: 'horizontal-expand',
+      title: '你的核心问题：横向扩张感',
+      reframe: '你的问题不是"需要减肥"，是身体的横向宽度在视觉上没有被纵向线条抵消。缺少竖向拉伸的视觉元素，让人看起来"宽"而非"壮"。',
+      why: `你的BMI为${bmi.toFixed(1)}，腰围/身高比为${(waistHeightRatio*100).toFixed(0)}%。需要通过穿搭的纵向线条来平衡横向宽度。`
+    });
+  }
+
+  // 6. 整体平板
+  if (bodyType === 'h-shape' && selectedConcerns.includes('flat')) {
+    problems.push({
+      id: 'flat-body',
+      title: '你的核心问题：身体缺少立体层次',
+      reframe: '你的问题不是"太瘦"或"没有料"，是正面看过去、侧面看过去都缺少起伏变化。需要通过穿搭制造"前后厚度"和"明暗对比"。',
+      why: '你的肩腰臀三围差距较小，侧面轮廓较平。需要通过面料厚薄搭配、叠穿层次来增加立体感。'
+    });
+  }
+
+  // 如果没诊断出问题，给一个通用的
+  if (problems.length === 0) {
+    problems.push({
+      id: 'proportion',
+      title: '你的身材比例总体均衡',
+      reframe: '你没有明显的比例硬伤，但可能在细节上感觉"哪里不对"。这通常是穿搭风格没有匹配到你的身体线条，而非身材本身的问题。',
+      why: '你的各项数据都在正常区间。接下来的建议会帮你找到最适合的穿搭结构，让优势更突出。'
+    });
+  }
+
+  return problems;
+}
+
+// ===== 核心：解决方案生成 =====
+function generateSolutions(bodyType, problems) {
+  const solutions = { structure: [], style: [], avoid: [] };
+  const problemIds = problems.map(p => p.id);
+
+  // --- 穿搭结构建议 ---
+  if (problemIds.includes('gravity-low')) {
+    solutions.structure.push(
+      { label: '上衣长度', text: '选到腰线或腰线以上的短款上衣，把视觉分割点上移', reason: '短上衣 = 视觉腿长+5cm' },
+      { label: '肩部设计', text: '垫肩、泡泡袖、一字领——扩大上半身面积来平衡下半身', reason: '上半身"撑大" = 下半身"缩小"' },
+      { label: '裤型选择', text: '高腰直筒裤或高腰微喇裤，拒绝紧身裤', reason: '直筒/微喇遮住大腿最宽处，裤脚展开平衡胯部' },
+      { label: '裙型选择', text: 'A字裙、伞裙、百褶裙，长度在膝盖处或以下', reason: 'A字展开角度刚好遮过胯骨最宽处' },
+      { label: '颜色分配', text: '上浅下深——上半身穿亮色/花纹，下半身穿深色纯色', reason: '浅色膨胀深色收缩，让视线聚焦上半身' }
+    );
+    solutions.avoid.push('紧身铅笔裙', '低腰裤', '下半身花纹/横条纹', '过长的oversize上衣');
+  }
+
+  if (problemIds.includes('top-heavy')) {
+    solutions.structure.push(
+      { label: '肩部处理', text: '选落肩、插肩袖、V领/U领——弱化肩线宽度', reason: '落肩让肩线"消失"在袖子里' },
+      { label: '下半身增量', text: 'A字裙、阔腿裤、百褶裙——给下半身补充体量', reason: '下半身"膨胀" = 上半身"收缩"' },
+      { label: '上衣版型', text: '避免紧身上衣，选直筒或微宽松', reason: '紧身会暴露肩宽的每一厘米' },
+      { label: '领口选择', text: 'V领、U领优先——打断横向肩线，制造纵向线条', reason: 'V领的尖角把视线往下引' }
+    );
+    solutions.avoid.push('一字领/船领', '垫肩外套', '横条纹上衣', '无袖背心', '紧身高领');
+  }
+
+  if (problemIds.includes('no-waistline')) {
+    solutions.structure.push(
+      { label: '是否收腰', text: '必须制造腰线！用腰带、系带、塞衣角来人为创造凹点', reason: '没有天然腰线就用穿搭"画"一条' },
+      { label: '上衣长度', text: '刚好到腰线位置的短上衣+高腰下装组合', reason: '衣服的分割线 = 你的新腰线' },
+      { label: '面料选择', text: '选有垂坠感的面料（丝绸、雪纺、天丝）', reason: '垂坠面料自然勾勒曲线，硬挺面料放大"直"' },
+      { label: '叠穿技巧', text: '内紧外松——里面穿修身，外面搭开衫/西装', reason: '敞开的外套两侧形成竖线条，中间修身层暗示腰线' }
+    );
+    solutions.avoid.push('H型直筒连衣裙', '宽松卫衣（不束腰）', '低腰裤', '硬挺box型外套');
+  }
+
+  if (problemIds.includes('short-legs')) {
+    solutions.structure.push(
+      { label: '腰线位置', text: '所有下装选高腰款（腰线在肚脐以上），上衣必须塞进去', reason: '高腰线 = 视觉身体分割点上移 = 腿长+' },
+      { label: '裤长选择', text: '九分裤（露脚踝）优于全长裤', reason: '露出脚踝制造"轻盈感"，脚踝是全身最细处' },
+      { label: '鞋子选择', text: '尖头鞋、裸色鞋、同色系鞋裤——延伸腿部线条', reason: '鞋子和裤子同色让腿部"延伸到脚尖"' },
+      { label: '连衣裙选法', text: '选有腰带/收腰设计的，腰线位置在自然腰线或偏高', reason: '连衣裙的腰线位置决定了你的"视觉腿长"' }
+    );
+    solutions.avoid.push('低腰裤/中腰裤', '裤脚堆积', '小腿中间长度的裙子', '厚底松糕鞋（比例会更奇怪）');
+  }
+
+  if (problemIds.includes('horizontal-expand')) {
+    solutions.structure.push(
+      { label: '纵向线条', text: '长开衫、竖条纹、V领、长项链——所有元素都指向"竖"', reason: '纵向线条打断横向宽度，视觉上拉长身形' },
+      { label: '颜色策略', text: '全身同色系穿搭（深色优先），制造一条通透的纵向视觉', reason: '同色 = 不打断 = 显长显瘦' },
+      { label: '版型选择', text: '微收腰的H型，不要宽到像"帐篷"，也不要紧到勒出肉', reason: '刚好的松量 = 有空间但有形' },
+      { label: '面料选择', text: '哑光面料 > 反光面料，垂坠 > 硬挺', reason: '反光面料会"放大"面积，哑光收缩' }
+    );
+    solutions.avoid.push('oversize卫衣', '横条纹', '亮面/缎面', '颜色对比强烈的上下装', '大面积花纹');
+  }
+
+  if (problemIds.includes('flat-body')) {
+    solutions.structure.push(
+      { label: '层次叠穿', text: '内搭+衬衫+外套三层叠穿，制造前后厚度', reason: '叠穿 = 给平面身材"加维度"' },
+      { label: '面料混搭', text: '一身中混合2种以上面料质感（针织+皮革、棉+丝绸）', reason: '面料的厚薄对比制造立体感' },
+      { label: '细节点缀', text: '胸前口袋、蝴蝶结、褶皱、荷叶边——在平坦处加"突起"', reason: '细节制造光影 = 制造立体' },
+      { label: '收腰很重要', text: '即使身材平，也要通过束腰制造前后凹凸的错觉', reason: '收腰让正面有凹凸，侧面有弧度' }
+    );
+    solutions.avoid.push('完全贴身的针织（暴露平坦）', '单层薄T恤', '全身同面料无层次');
+  }
+
+  // 通用结构建议
+  if (problemIds.includes('proportion')) {
+    solutions.structure.push(
+      { label: '强调优势', text: '找到你身上最细/最好看的部位，大胆露出来', reason: '穿搭的本质就是"露优点藏缺点"' },
+      { label: '腰线意识', text: '永远明确腰线位置——塞衣角、系腰带、选收腰款', reason: '有腰线 = 有比例 = 好看' },
+      { label: '比例优先', text: '上短下长的分割比例（3:7或4:6）', reason: '上短下长是最显高显瘦的万能比例' }
+    );
+    solutions.avoid.push('全身宽松无重点', '上下装五五分', '忽略腰线的穿法');
+  }
+
+  // --- 风格建议（基于体型）---
+  const styleMap = {
+    'pear': ['韩系甜美（上半身做文章）', '法式优雅（A字裙+方领）', '通勤知性（西装+直筒裤）'],
+    'apple': ['日系宽松层叠', '韩系休闲（V领+阔腿裤）', '极简通勤（H型连衣裙）'],
+    'hourglass': ['法式性感（收腰一切）', '港风复古（修身针织+高腰）', '轻熟职场（收腰西装）'],
+    'h-shape': ['法式叠穿（层次制造曲线）', '甜酷风（短上衣+高腰裤）', '韩系学院（针织背心叠穿）'],
+    'inverted-triangle': ['韩系下半身亮点（阔腿裤+落肩）', '法式浪漫（V领+A字裙）', '通勤简约（直筒裤+落肩上衣）']
+  };
+  solutions.styles = styleMap[bodyType] || styleMap['h-shape'];
+
+  return solutions;
+}
+
+// ===== 生成诊断报告 =====
+function generateDiagnosis() {
+  // 收集感知数据
+  selectedConcerns = [...document.querySelectorAll('#concerns .choice-item.selected')].map(el => el.dataset.value);
+  selectedDressIssues = [...document.querySelectorAll('#dressIssues .choice-item.selected')].map(el => el.dataset.value);
+  const bestPartEl = document.querySelector('#bestPart .choice-item.selected');
+  selectedBestPart = bestPartEl ? bestPartEl.dataset.value : '';
+
+  // 体型分类
+  const bodyType = classifyBodyType(userData);
+  const bodyTypeNames = { 'apple': '苹果型', 'pear': '梨型', 'hourglass': '沙漏型', 'h-shape': 'H型', 'inverted-triangle': '倒三角型' };
+  const bodyTypeEmoji = { 'apple': '🍎', 'pear': '🍐', 'hourglass': '⏳', 'h-shape': '📏', 'inverted-triangle': '🔻' };
+
+  // 问题诊断
+  const problems = diagnoseProblems(userData, bodyType);
+  // 解决方案
+  const solutions = generateSolutions(bodyType, problems);
+
+  // 渲染结果
+  let html = '';
+
+  // Layer 1: 体型卡片
+  html += `
+    <div class="diagnosis-card">
+      <div class="label">LAYER 1 · 体型识别</div>
+      <div class="type-name">${bodyTypeEmoji[bodyType]} ${bodyTypeNames[bodyType]}身材</div>
+      <div class="type-sub">身高${userData.height}cm · 体重${userData.weight}kg · 肩${userData.shoulder} · 腰${userData.waist} · 臀${userData.hip}</div>
+    </div>
+  `;
+
+  // Layer 2: 问题诊断
+  html += `<div class="card"><div class="section-title">LAYER 2 · 你的核心问题诊断</div>`;
+  html += `<p class="sub-text" style="margin-bottom:16px;">以下是基于你的数据+感知反馈，诊断出的穿搭核心问题：</p>`;
+  html += `</div>`;
+
+  problems.forEach(p => {
+    html += `
+      <div class="problem-card">
+        <div class="problem-title">⚠️ ${p.title}</div>
+        <div class="problem-reframe">${p.reframe}</div>
+        <div class="problem-why">📐 数据依据：${p.why}</div>
+      </div>
+    `;
+  });
+
+  // Layer 3: 解决方案
+  html += `<div class="card"><div class="section-title">LAYER 3 · 针对性穿搭方案</div>`;
+
+  // 穿搭结构
+  html += `<div class="solution-category"><h3>📐 穿搭结构建议</h3>`;
+  solutions.structure.forEach(s => {
+    html += `
+      <div class="solution-item">
+        <div class="item-label">${s.label}</div>
+        <div>${s.text}</div>
+        <div class="item-reason">💡 ${s.reason}</div>
+      </div>
+    `;
+  });
+  html += `</div>`;
+
+  // 风格建议
+  html += `<div class="solution-category"><h3>🎨 推荐穿搭风格</h3><div class="style-tags">`;
+  solutions.styles.forEach(s => { html += `<span class="style-tag">${s}</span>`; });
+  html += `</div></div>`;
+
+  // 避坑
+  html += `<div class="solution-category"><h3>🚫 避坑清单</h3><div class="avoid-list">`;
+  solutions.avoid.forEach(a => { html += `<span class="avoid-tag">${a}</span>`; });
+  html += `</div></div>`;
+
+  html += `</div>`;
+
+  // CTA
+  html += `
+    <div class="cta-box">
+      <p>🎁 想要更详细的穿搭单品推荐？</p>
+      <p>添加微信获取你的专属穿搭清单</p>
+      <div class="wechat">xinzuofenxi01</div>
+    </div>
+  `;
+
+  // 重测按钮
+  html += `<button class="btn btn-outline" style="margin-top:16px;" onclick="showPage('pageLanding')">重新测试</button>`;
+
+  document.getElementById('resultContent').innerHTML = html;
+  showPage('pageResult');
+}
+</script>
+</body>
+</html>
